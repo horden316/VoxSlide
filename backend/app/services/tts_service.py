@@ -15,7 +15,7 @@ from .script_chunks import ScriptChunk, parse_script
 
 ProgressCallback = Callable[[int, int], None]
 
-VALID_PROVIDERS = ("qwen_local", "kokoro_local", "bark_local", "chatterbox_local", "openai")
+VALID_PROVIDERS = ("qwen_local", "kokoro_local", "bark_local", "chatterbox_local", "voxcpm_local", "openai")
 
 
 def timeline_sidecar_path(audio_path: Path) -> Path:
@@ -37,6 +37,7 @@ class TtsService:
             "kokoro_local": settings.kokoro_tts_voices,
             "bark_local": settings.bark_tts_voices,
             "chatterbox_local": settings.chatterbox_tts_voices,
+            "voxcpm_local": settings.voxcpm_tts_voices,
             "openai": settings.openai_tts_voices,
         }[self.resolve_provider(provider)]
         voices: list[dict[str, str]] = []
@@ -59,6 +60,7 @@ class TtsService:
             "kokoro_local": settings.kokoro_tts_voice,
             "bark_local": settings.bark_tts_voice,
             "chatterbox_local": settings.chatterbox_tts_voice,
+            "voxcpm_local": settings.voxcpm_tts_voice,
             "openai": settings.openai_tts_voice,
         }[self.resolve_provider(provider)]
 
@@ -69,6 +71,7 @@ class TtsService:
             "kokoro_local": settings.kokoro_tts_model,
             "bark_local": settings.bark_tts_model,
             "chatterbox_local": settings.chatterbox_tts_model,
+            "voxcpm_local": settings.voxcpm_tts_model,
             "openai": settings.openai_tts_model,
         }[self.resolve_provider(provider)]
 
@@ -78,6 +81,7 @@ class TtsService:
             "qwen_local": settings.qwen_tts_endpoint,
             "bark_local": settings.bark_tts_endpoint,
             "chatterbox_local": settings.chatterbox_tts_endpoint,
+            "voxcpm_local": settings.voxcpm_tts_endpoint,
         }.get(self.resolve_provider(provider))
         if not endpoint:
             return None
@@ -131,6 +135,10 @@ class TtsService:
         if resolved_provider == "chatterbox_local":
             return self._synthesize_local_service(
                 "Chatterbox", settings.chatterbox_tts_endpoint, text, output_path, selected_voice, language, instruct, tts_params, progress_callback
+            )
+        if resolved_provider == "voxcpm_local":
+            return self._synthesize_local_service(
+                "VoxCPM", settings.voxcpm_tts_endpoint, text, output_path, selected_voice, language, instruct, tts_params, progress_callback
             )
         return self._synthesize_openai(text, output_path, selected_voice, instruct, progress_callback)
 

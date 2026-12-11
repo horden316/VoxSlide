@@ -215,16 +215,73 @@ const chatterboxFallbackDefaults: Record<string, TtsParamValue> = {
   edge_fade_ms: 10,
 };
 
+// VoxCPM2 is diffusion-autoregressive rather than token-sampling, so its knobs
+// are the guidance weight and the denoising step count, not temperature/top-p.
+const voxcpmParamGroups: {title: string; fields: TtsParamField[]}[] = [
+  {
+    title: "Generation",
+    fields: [
+      {key: "cfg_value", label: "CFG guidance", step: 0.1},
+      {key: "inference_timesteps", label: "Denoising steps", step: 1},
+      {key: "seed", label: "Seed", step: 1},
+    ],
+  },
+  {
+    title: "Chunking",
+    fields: [
+      {key: "max_chars_per_chunk", label: "Max chars / chunk", step: 10},
+      {key: "min_chunk_chars", label: "Min chunk chars", step: 1},
+    ],
+  },
+  {
+    title: "Pauses (ms)",
+    fields: [
+      {key: "sentence_gap_ms", label: "Sentence gap", step: 50},
+      {key: "semicolon_gap_ms", label: "Semicolon gap", step: 50},
+      {key: "paragraph_gap_ms", label: "Paragraph gap", step: 50},
+      {key: "wrap_gap_ms", label: "Wrap gap", step: 50},
+      {key: "pause_default_ms", label: "[pause] default", step: 100},
+    ],
+  },
+  {
+    title: "Audio trim",
+    fields: [
+      {key: "trim_threshold_db", label: "Trim threshold (dB)", step: 1},
+      {key: "trim_pad_ms", label: "Trim pad (ms)", step: 5},
+      {key: "edge_fade_ms", label: "Edge fade (ms)", step: 5},
+    ],
+  },
+];
+
+// Mirrors the docker-compose defaults; only used when /api/tts/config cannot reach the VoxCPM service.
+const voxcpmFallbackDefaults: Record<string, TtsParamValue> = {
+  seed: 316,
+  cfg_value: 2.0,
+  inference_timesteps: 10,
+  max_chars_per_chunk: 300,
+  min_chunk_chars: 0,
+  sentence_gap_ms: 700,
+  semicolon_gap_ms: 350,
+  paragraph_gap_ms: 1000,
+  wrap_gap_ms: 150,
+  pause_default_ms: 1000,
+  trim_threshold_db: -42,
+  trim_pad_ms: 15,
+  edge_fade_ms: 10,
+};
+
 // Providers that expose an "Advanced TTS parameters" panel, keyed by provider id.
 const chatterboxBooleanFields = [{key: "norm_loudness", label: "norm_loudness"}];
 
 const providerParamConfig: Record<string, ProviderParamConfig> = {
   qwen_local: {groups: qwenParamGroups, booleans: qwenBooleanFields, fallback: qwenFallbackDefaults},
   chatterbox_local: {groups: chatterboxParamGroups, booleans: chatterboxBooleanFields, fallback: chatterboxFallbackDefaults},
+  voxcpm_local: {groups: voxcpmParamGroups, booleans: [], fallback: voxcpmFallbackDefaults},
 };
 
 const providerOptions = [
   {id: "chatterbox_local", label: "Chatterbox Turbo (local GPU)"},
+  {id: "voxcpm_local", label: "VoxCPM2 (local GPU)"},
   {id: "qwen_local", label: "Qwen (local GPU)"},
   {id: "kokoro_local", label: "Kokoro (local GPU)"},
   {id: "bark_local", label: "Bark (local GPU)"},
@@ -340,9 +397,12 @@ export default function Home() {
   const overrideCount = Object.values(paramOverrides).filter((value) => value.trim() !== "").length;
   // Language only exists on the Qwen service.
   const isQwenProvider = ttsConfig?.provider === "qwen_local";
-  // Seed reroll works on any seeded sampling service: Qwen, Bark, Chatterbox.
+  // Seed reroll works on any seeded sampling service: Qwen, Bark, Chatterbox, VoxCPM.
   const supportsReroll =
-    ttsConfig?.provider === "qwen_local" || ttsConfig?.provider === "bark_local" || ttsConfig?.provider === "chatterbox_local";
+    ttsConfig?.provider === "qwen_local" ||
+    ttsConfig?.provider === "bark_local" ||
+    ttsConfig?.provider === "chatterbox_local" ||
+    ttsConfig?.provider === "voxcpm_local";
   // Kokoro has fixed voices with no style prompt; Qwen and OpenAI both accept one.
   const supportsInstruct = ttsConfig?.provider === "qwen_local" || ttsConfig?.provider === "openai";
 

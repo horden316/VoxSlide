@@ -1,0 +1,9 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+soundfile==0.14.0
+# VoxCPM2 (tokenizer-free TTS, 2B params on a MiniCPM-4 backbone). The package
+# pins its own torch>=2.5 / transformers / numpy; the CUDA wheels from PyPI let
+# VOXCPM_TTS_DEVICE=cuda work out of the box (cpu also works). It also pulls
+# gradio, funasr and datasets for its bundled demo, which this service never
+# imports — that image weight is the price of tracking upstream exactly.
+voxcpm==2.0.3

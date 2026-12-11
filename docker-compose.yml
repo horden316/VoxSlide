@@ -112,6 +112,41 @@ services:
     ports:
       - "7863:7863"
 
+  voxcpm-tts:
+    build:
+      context: ./voxcpm_tts_service
+      # torch's CUDA wheels are several GB. Set VOXCPM_PIP_INDEX_URL in .env to a
+      # fast mirror on hosts with a slow route to PyPI. Note the value is part of
+      # the pip layer's cache key, so changing it re-runs the whole install.
+      args:
+        PIP_INDEX_URL: ${VOXCPM_PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      - VOXCPM_TTS_MODEL=${VOXCPM_TTS_MODEL:-openbmb/VoxCPM2}
+      - VOXCPM_TTS_DEVICE=${VOXCPM_TTS_DEVICE:-cuda:0}
+      - VOXCPM_TTS_SEED=${VOXCPM_TTS_SEED:-316}
+      - VOXCPM_TTS_CFG_VALUE=${VOXCPM_TTS_CFG_VALUE:-2.0}
+      - VOXCPM_TTS_INFERENCE_TIMESTEPS=${VOXCPM_TTS_INFERENCE_TIMESTEPS:-10}
+      - VOXCPM_TTS_MAX_CHARS_PER_CHUNK=${VOXCPM_TTS_MAX_CHARS_PER_CHUNK:-300}
+      - VOXCPM_TTS_MIN_CHUNK_CHARS=${VOXCPM_TTS_MIN_CHUNK_CHARS:-0}
+      - VOXCPM_TTS_SENTENCE_GAP_MS=${VOXCPM_TTS_SENTENCE_GAP_MS:-700}
+      - VOXCPM_TTS_SEMICOLON_GAP_MS=${VOXCPM_TTS_SEMICOLON_GAP_MS:-350}
+      - VOXCPM_TTS_PARAGRAPH_GAP_MS=${VOXCPM_TTS_PARAGRAPH_GAP_MS:-1000}
+      - VOXCPM_TTS_WRAP_GAP_MS=${VOXCPM_TTS_WRAP_GAP_MS:-150}
+      - VOXCPM_TTS_PAUSE_DEFAULT_MS=${VOXCPM_TTS_PAUSE_DEFAULT_MS:-1000}
+      - VOXCPM_TTS_TRIM_THRESHOLD_DB=${VOXCPM_TTS_TRIM_THRESHOLD_DB:--42}
+      - VOXCPM_TTS_TRIM_PAD_MS=${VOXCPM_TTS_TRIM_PAD_MS:-15}
+      - VOXCPM_TTS_EDGE_FADE_MS=${VOXCPM_TTS_EDGE_FADE_MS:-10}
+      - VOXCPM_TTS_LOAD_DENOISER=${VOXCPM_TTS_LOAD_DENOISER:-false}
+      - VOXCPM_TTS_VOICE=${VOXCPM_TTS_VOICE:-female_warm}
+      - VOXCPM_TTS_VOICE_DESIGNS=${VOXCPM_TTS_VOICE_DESIGNS:-}
+      - VOXCPM_TTS_VOICE_REFS=${VOXCPM_TTS_VOICE_REFS:-}
+      - VOXCPM_TTS_WORKERS=${VOXCPM_TTS_WORKERS:-1}
+    volumes:
+      - ./storage/models:/models
+    gpus: all
+    ports:
+      - "7864:7864"
+
   backend:
     build:
       context: ./backend
@@ -141,6 +176,11 @@ services:
       - CHATTERBOX_TTS_WORKERS=${CHATTERBOX_TTS_WORKERS:-1}
       - CHATTERBOX_TTS_VOICE=${CHATTERBOX_TTS_VOICE:-female_warm}
       - CHATTERBOX_TTS_VOICES=${CHATTERBOX_TTS_VOICES:-female_warm:Warm Female,male_calm:Calm Male,female_clear:Clear Female,male_clear:Clear Male}
+      - VOXCPM_TTS_ENDPOINT=${VOXCPM_TTS_ENDPOINT:-http://voxcpm-tts:7864/tts}
+      - VOXCPM_TTS_MODEL=${VOXCPM_TTS_MODEL:-openbmb/VoxCPM2}
+      - VOXCPM_TTS_WORKERS=${VOXCPM_TTS_WORKERS:-1}
+      - VOXCPM_TTS_VOICE=${VOXCPM_TTS_VOICE:-female_warm}
+      - VOXCPM_TTS_VOICES=${VOXCPM_TTS_VOICES:-female_warm:Warm Female,male_calm:Calm Male,female_clear:Clear Female,male_narrator:Male Narrator}
       - OPENAI_TTS_MODEL=${OPENAI_TTS_MODEL:-gpt-4o-mini-tts}
       - OPENAI_TTS_VOICE=${OPENAI_TTS_VOICE:-alloy}
       - OPENAI_TTS_VOICES=${OPENAI_TTS_VOICES:-alloy:Alloy,ash:Ash,ballad:Ballad,coral:Coral,echo:Echo,fable:Fable,nova:Nova,onyx:Onyx,sage:Sage,shimmer:Shimmer,verse:Verse}
@@ -160,6 +200,7 @@ services:
       - kokoro-tts
       - bark-tts
       - chatterbox-tts
+      - voxcpm-tts
 
   frontend:
     build:

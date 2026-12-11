@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     chatterbox_tts_model: str = "ResembleAI/chatterbox-turbo"
     chatterbox_tts_voice: str = "female_warm"
     chatterbox_tts_voices: str = "female_warm:Warm Female,male_calm:Calm Male,female_clear:Clear Female,male_clear:Clear Male"
+    voxcpm_tts_endpoint: str | None = "http://localhost:7864/tts"
+    voxcpm_tts_model: str = "openbmb/VoxCPM2"
+    voxcpm_tts_voice: str = "female_warm"
+    voxcpm_tts_voices: str = "female_warm:Warm Female,male_calm:Calm Male,female_clear:Clear Female,male_narrator:Male Narrator"
     bark_tts_endpoint: str | None = "http://localhost:7862/tts"
     bark_tts_model: str = "suno/bark"
     bark_tts_voice: str = "v2/en_speaker_6"
@@ -58,6 +62,9 @@ class Settings(BaseSettings):
     # Chatterbox loads one model copy per worker (~3GB VRAM fp16); render jobs
     # match its worker count exactly like Bark to avoid the synthesis timeout.
     chatterbox_tts_workers: int = Field(default=1, ge=1)
+    # VoxCPM2 is a 2B model at ~8GB VRAM per worker; render jobs match its
+    # worker count exactly like Bark and Chatterbox to avoid the synthesis timeout.
+    voxcpm_tts_workers: int = Field(default=1, ge=1)
 
 
 @lru_cache
