@@ -1,23 +1,21 @@
-const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-const loopbackHosts = new Set(["localhost", "127.0.0.1", "::1"]);
-
-function resolveApiBaseUrl() {
-  if (typeof window === "undefined") {
-    return configuredApiBaseUrl.replace(/\/$/, "");
-  }
-
-  try {
-    const apiUrl = new URL(configuredApiBaseUrl);
-    if (loopbackHosts.has(apiUrl.hostname) && !loopbackHosts.has(window.location.hostname)) {
-      apiUrl.hostname = window.location.hostname;
-    }
-    return apiUrl.toString().replace(/\/$/, "");
-  } catch {
-    return configuredApiBaseUrl.replace(/\/$/, "");
-  }
+// Server-side (SSR) fetches need an absolute URL: in Docker this is the
+// backend service on the compose network; local dev falls back to localhost.
+// Guarded with typeof because this module is also bundled for the browser,
+// where a bare `process` reference may not exist at runtime.
+function getInternalApiBaseUrl() {
+  const url =
+    (typeof process !== "undefined" && process.env && process.env.INTERNAL_API_URL) ||
+    "http://localhost:8000";
+  return url.replace(/\/$/, "");
 }
 
-export const API_BASE_URL = resolveApiBaseUrl();
+// Client-side uses relative (same-origin) URLs: the browser only ever talks to
+// the page's own origin, and next.config rewrites forward /api/* to the backend.
+// Previously the API base was baked in at build time as an absolute plain-HTTP
+// URL; once the page was served over https through an nginx TLS proxy, every
+// API call became mixed content and got blocked by the browser.
+export const API_BASE_URL =
+  typeof window === "undefined" ? getInternalApiBaseUrl() : "";
 
 export type Project = {
   id: number;
