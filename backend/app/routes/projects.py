@@ -15,7 +15,7 @@ from ..services.pdf_service import PdfService
 from ..services.pronunciation_markers import apply_glossary, parse_glossary
 from ..services.tts_service import TtsService, timeline_sidecar_path
 from ..services.video_service import PageCaption, VideoService
-from ..storage import project_dir, safe_storage_path, unique_filename
+from ..storage import project_dir, public_file_url, safe_storage_path, unique_filename
 
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -147,7 +147,7 @@ def upload_pdf(project_id: int, file: UploadFile = File(...), db: Session = Depe
         result.append(
             {
                 "page_number": index,
-                "image_url": f"/api/files/projects/{project.id}/pages/page-{index:04d}.png",
+                "image_url": public_file_url(str(image_path)),
                 "transcript_preserved": transcript_preserved,
             }
         )

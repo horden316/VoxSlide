@@ -30,4 +30,7 @@ def public_file_url(path: str | None) -> str | None:
         return None
     safe = safe_storage_path(path)
     relative = safe.relative_to(settings.storage_dir.resolve())
-    return f"/api/files/{relative.as_posix()}"
+    # Files get overwritten in place (page re-render on PDF re-upload, re-synthesized
+    # audio), so the version query busts browser/proxy caches keyed on the URL.
+    version = f"?v={int(safe.stat().st_mtime)}" if safe.exists() else ""
+    return f"/api/files/{relative.as_posix()}{version}"
