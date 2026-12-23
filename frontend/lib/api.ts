@@ -39,6 +39,14 @@ export type SlidePage = {
   updated_at: string;
 };
 
+export type UploadPdfPage = {
+  page_number: number;
+  image_url: string;
+  // True when the old page at this number had a transcript that was carried
+  // over onto the newly rendered page.
+  transcript_preserved: boolean;
+};
+
 export type Job = {
   id: number;
   project_id: number;
@@ -120,7 +128,7 @@ export const api = {
   async uploadPdf(projectId: number, file: File) {
     const form = new FormData();
     form.append("file", file);
-    return parseResponse(await fetch(`${API_BASE_URL}/api/projects/${projectId}/upload-pdf`, {method: "POST", body: form}));
+    return parseResponse<UploadPdfPage[]>(await fetch(`${API_BASE_URL}/api/projects/${projectId}/upload-pdf`, {method: "POST", body: form}));
   },
   async saveTranscript(pageId: number, transcript: string) {
     return parseResponse<SlidePage>(

@@ -1,5 +1,6 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import json
 import shutil
 from threading import Lock
@@ -79,6 +80,13 @@ def update_glossary(project_id: int, payload: GlossaryOut, db: Session = Depends
     return GlossaryOut(entries=entries)
 
 
+def file_digest(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 @router.post("/{project_id}/upload-pdf", response_model=list[dict])
 def upload_pdf(project_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)) -> list[dict]:
     project = db.get(Project, project_id)
@@ -92,6 +100,22 @@ def upload_pdf(project_id: int, file: UploadFile = File(...), db: Session = Depe
     if header != b"%PDF-":
         raise HTTPException(status_code=400, detail="Uploaded file is not a valid PDF")
 
+    # Re-uploading a revised PDF must not wipe the transcripts already written
+    # for this project. Snapshot the old pages (keyed by page number) first,
+    # then restore each transcript onto the new page with the same number.
+    # Audio only carries over when the rendered slide image is unchanged
+    # (same digest) and the file still exists, so a stale voiceover can never
+    # silently end up in the new video.
+    old_pages: dict[int, dict] = {}
+    for old in db.query(Page).filter(Page.project_id == project.id).all():
+        image_path = safe_storage_path(old.image_path) if old.image_path else None
+        old_pages[old.page_number] = {
+            "transcript": old.transcript,
+            "image_digest": file_digest(image_path) if image_path else None,
+            "audio_path": old.audio_path,
+            "audio_duration": old.audio_duration,
+        }
+
     base_dir = project_dir(project.id)
     pdf_path = base_dir / unique_filename(".pdf")
     with pdf_path.open("wb") as handle:
@@ -102,12 +126,35 @@ def upload_pdf(project_id: int, file: UploadFile = File(...), db: Session = Depe
     if pages_dir.exists():
         shutil.rmtree(pages_dir)
     rendered = PdfService(get_settings().video_width, get_settings().video_height).render_pages(pdf_path, pages_dir)
+    result: list[dict] = []
     for index, image_path in enumerate(rendered, start=1):
-        db.add(Page(project_id=project.id, page_number=index, image_path=str(image_path)))
+        old = old_pages.get(index)
+        page = Page(project_id=project.id, page_number=index, image_path=str(image_path))
+        transcript_preserved = False
+        if old:
+            page.transcript = old["transcript"]
+            transcript_preserved = bool(old["transcript"].strip())
+            old_audio = safe_storage_path(old["audio_path"]) if old["audio_path"] else None
+            if (
+                old["image_digest"]
+                and old["image_digest"] == file_digest(image_path)
+                and old_audio
+                and old_audio.exists()
+            ):
+                page.audio_path = old["audio_path"]
+                page.audio_duration = old["audio_duration"]
+        db.add(page)
+        result.append(
+            {
+                "page_number": index,
+                "image_url": f"/api/files/projects/{project.id}/pages/page-{index:04d}.png",
+                "transcript_preserved": transcript_preserved,
+            }
+        )
     project.original_pdf_path = str(pdf_path)
     project.status = "pdf_uploaded"
     db.commit()
-    return [{"page_number": i + 1, "image_url": f"/api/files/projects/{project.id}/pages/page-{i + 1:04d}.png"} for i in range(len(rendered))]
+    return result
 
 
 @router.post("/{project_id}/render-video", response_model=JobCreated)

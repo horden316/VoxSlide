@@ -582,10 +582,15 @@ export default function Home() {
     setBusy(true);
     setMessage("");
     try {
-      await api.uploadPdf(selectedProject.id, file);
+      const uploaded = await api.uploadPdf(selectedProject.id, file);
       await refreshPages(selectedProject.id);
       await refreshProjects();
-      setMessage("PDF uploaded and converted.");
+      const preserved = uploaded.filter((page) => page.transcript_preserved).length;
+      setMessage(
+        preserved > 0
+          ? `PDF uploaded and converted. ${preserved} transcript${preserved === 1 ? "" : "s"} kept (matched by page number).`
+          : "PDF uploaded and converted.",
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "PDF upload failed.");
     } finally {
